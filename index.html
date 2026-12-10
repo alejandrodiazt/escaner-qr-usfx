@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Escáner Docente QR — USFX 2027</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --azul: #1B365D;
+      --verde: #15803d;
+      --morado: #6d28d9;
+      --fondo: #f1f5f9;
+      --borde: #cbd5e1;
+      --texto: #0f172a;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--fondo); color: var(--texto); padding-bottom: 32px; }
+    .topbar {
+      background: var(--azul); color: #fff; padding: 12px 14px;
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+    }
+    .topbar.prueba { background: var(--morado); }
+    .topbar h1 { margin: 0; font-size: 16px; font-weight: 800; }
+    .topbar .sub { font-size: 11px; opacity: 0.88; }
+    .icon-btn {
+      background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .wrap { max-width: 540px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(15,23,42,0.07); border: 1px solid #e2e8f0;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 14px; color: var(--azul); }
+    label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+    input, select {
+      width: 100%; padding: 11px 12px; border: 1.5px solid var(--borde); border-radius: 9px;
+      font-size: 14px; background: #fff; margin-bottom: 10px;
+    }
+    input:focus, select:focus { outline: none; border-color: #2563eb; }
+    .btn {
+      width: 100%; border: none; border-radius: 10px; padding: 12px 14px;
+      font-size: 15px; font-weight: 800; color: #fff; cursor: pointer; background: #2563eb;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-green { background: var(--verde); }
+    .btn-red { background: #dc2626; }
+    .btn-dark { background: #334155; }
+    .btn-sm { padding: 7px 11px; font-size: 12px; width: auto; border-radius: 8px; }
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .mode-btn {
+      border: 2px solid #cbd5e1; background: #f8fafc; color: #475569;
+      padding: 9px; border-radius: 10px; font-weight: 800; font-size: 13px; cursor: pointer;
+    }
+    .mode-btn.active-real { border-color: var(--verde); background: #dcfce7; color: #14532d; }
+    .mode-btn.active-prueba { border-color: var(--morado); background: #ede9fe; color: #4c1d95; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+    .stat-box {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px;
+      padding: 8px 6px; text-align: center;
+    }
+    .stat-box .lbl { font-size: 11px; font-weight: 700; color: #475569; }
+    .stat-box .num { font-size: 20px; font-weight: 900; color: var(--azul); }
+    #reader {
+      width: 100%; border-radius: 10px; overflow: hidden; background: #0f172a;
+      min-height: 220px; margin-bottom: 10px;
+    }
+    .feedback {
+      display: none; border-radius: 10px; padding: 12px; margin-bottom: 10px;
+      font-size: 14px; font-weight: 700; line-height: 1.35;
+    }
+    .fb-ok { display: block; background: #dcfce7; color: #14532d; border: 1.5px solid #22c55e; }
+    .fb-dup { display: block; background: #fef9c3; color: #713f12; border: 1.5px solid #eab308; }
+    .fb-err { display: block; background: #fee2e2; color: #7f1d1d; border: 1.5px solid #ef4444; }
+    .fb-info { display: block; background: #e0f2fe; color: #0c4a6e; border: 1.5px solid #38bdf8; }
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 9px 6px; border-bottom: 1px solid #e2e8f0;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .est-nom { font-size: 13.5px; font-weight: 700; }
+    .est-meta { font-size: 11.5px; color: #64748b; }
+    .badge-ok {
+      background: #dcfce7; color: #166534; padding: 5px 9px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 800; white-space: nowrap;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .hidden { display: none !important; }
+    .small-note { font-size: 11.5px; color: #64748b; margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+  <div class="topbar" id="topbar">
+    <div>
+      <h1>📷 Escáner Docente USFX</h1>
+      <div class="sub" id="subEstado">Sin conectar</div>
+    </div>
+    <button class="icon-btn hidden" id="btnConfig" onclick="abrirConfig()">⚙️ Config</button>
+  </div>
+
+  <div class="wrap">
+    <!-- PANTALLA DE CONFIGURACIÓN / LOGIN -->
+    <div class="card" id="vistaLogin">
+      <h2>🔐 Conexión con tu Google Sheet</h2>
+      <label for="inpUrl">URL de tu Web App (termina en /exec):</label>
+      <input type="url" id="inpUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+
+      <label for="inpPin">PIN Docente:</label>
+      <input type="password" id="inpPin" inputmode="numeric" placeholder="Ej: 2027" />
+
+      <button class="btn btn-green" id="btnConectar" onclick="conectarServidor()">Conectar y Abrir Escáner</button>
+      <div class="small-note">Tu enlace y PIN se guardan en este celular para que no tengas que escribirlos cada día.</div>
+      <div id="loginMsg" class="feedback" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- PANTALLA PRINCIPAL DEL ESCÁNER -->
+    <div id="vistaApp" class="hidden">
+      <div class="card">
+        <div class="mode-switch">
+          <button id="btnModoReal" class="mode-btn active-real" onclick="cambiarModo('REAL')">🟢 MODO REAL</button>
+          <button id="btnModoPrueba" class="mode-btn" onclick="cambiarModo('PRUEBA')">🧪 MODO PRUEBA</button>
+        </div>
+
+        <div id="bloqueGrupoReal">
+          <label for="selGrupo">Grupo de esta clase:</label>
+          <select id="selGrupo">
+            <option value="AUTO">Automático según horario</option>
+            <option value="MED-T23">MED-T23 (16:00 - 17:00)</option>
+            <option value="MED-T20">MED-T20 (17:00 - 18:00)</option>
+            <option value="SAL-T39">SAL-T39 (18:00 - 19:00)</option>
+          </select>
+        </div>
+
+        <div class="stats" id="statsReal">
+          <div class="stat-box"><div class="lbl">MED-T23</div><div class="num" id="cntMED-T23">0</div></div>
+          <div class="stat-box"><div class="lbl">MED-T20</div><div class="num" id="cntMED-T20">0</div></div>
+          <div class="stat-box"><div class="lbl">SAL-T39</div><div class="num" id="cntSAL-T39">0</div></div>
+        </div>
+        <div class="stats hidden" id="statsPrueba" style="grid-template-columns: 1fr;">
+          <div class="stat-box"><div class="lbl">PRUEBA (Sandbox hoy)</div><div class="num" id="cntPRUEBA">0</div></div>
+        </div>
+      </div>
+
+      <!-- CÁMARA -->
+      <div class="card">
+        <div id="feedback" class="feedback"></div>
+        <div id="reader"></div>
+        <div class="row-2">
+          <button class="btn btn-green" id="btnIniciarCam" onclick="iniciarCamara()">📷 Activar Cámara</button>
+          <button class="btn btn-red hidden" id="btnDetenerCam" onclick="detenerCamara()">⏹ Detener Cámara</button>
+          <button class="btn btn-dark" onclick="refrescarDatos()">🔄 Actualizar</button>
+        </div>
+      </div>
+
+      <!-- BÚSQUEDA Y MARCADO MANUAL -->
+      <div class="card">
+        <h2>🔎 Marcado rápido manual (si olvidó su QR)</h2>
+        <input type="text" id="inpBuscar" placeholder="Escribe apellido, nombre, CI o código..." oninput="renderizarBusqueda()" />
+        <div id="listaResultados"><div class="small-note">Escribe al menos 2 letras para buscar.</div></div>
+      </div>
+
+      <!-- ALTA RÁPIDA EN PUERTA -->
+      <div class="card">
+        <h2>➕ Alta rápida en puerta (estudiante nuevo)</h2>
+        <input type="text" id="inpNuevoNombre" placeholder="Nombre completo (Ej: Juan Pérez López)" />
+        <select id="selNuevoGrupo">
+          <option value="MED-T23">MED-T23</option>
+          <option value="MED-T20">MED-T20</option>
+          <option value="SAL-T39">SAL-T39</option>
+        </select>
+        <button class="btn" id="btnCrearEst" onclick="crearEstudianteEnPuerta()">Registrar y Marcar Presente</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LS_URL = 'usfx_qr_webapp_url_v1';
+    const LS_PIN = 'usfx_qr_docente_pin_v1';
+
+    let apiUrl = '';
+    let pinActual = '';
+    let modoActual = 'REAL';
+    let datosServidor = null;
+    let html5QrCode = null;
+    let camaraActiva = false;
+    let procesandoEscaneo = false;
+    let ultimoQr = '';
+    let ultimoQrTs = 0;
+    let audioCtx = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedUrl = localStorage.getItem(LS_URL) || '';
+      const savedPin = localStorage.getItem(LS_PIN) || '';
+      if (savedUrl) document.getElementById('inpUrl').value = savedUrl;
+      if (savedPin) document.getElementById('inpPin').value = savedPin;
+      if (savedUrl && savedPin) {
+        conectarServidor(true);
+      }
+    });
+
+    function initAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function tono(freq, durMs, delayMs) {
+      try {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.value = 0.14;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const start = audioCtx.currentTime + (delayMs || 0) / 1000;
+        osc.start(start);
+        osc.stop(start + durMs / 1000);
+      } catch (e) {}
+    }
+
+    function avisarSonido(tipo) {
+      if (tipo === 'ok') {
+        tono(880, 90, 0);
+        tono(1180, 130, 95);
+        if (navigator.vibrate) navigator.vibrate(100);
+      } else if (tipo === 'dup') {
+        tono(520, 140, 0);
+        if (navigator.vibrate) navigator.vibrate([60, 50, 60]);
+      } else {
+        tono(240, 240, 0);
+        if (navigator.vibrate) navigator.vibrate(250);
+      }
+    }
+
+    async function llamarApi(payload) {
+      const resp = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return await resp.json();
+    }
+
+    async function conectarServidor(silencioso) {
+      initAudio();
+      const urlRaw = document.getElementById('inpUrl').value.trim().split('?')[0];
+      const pinRaw = document.getElementById('inpPin').value.trim();
+      const msgEl = document.getElementById('loginMsg');
+      const btn = document.getElementById('btnConectar');
+
+      if (!urlRaw.startsWith('https://script.google.com/')) {
+        mostrarBanner(msgEl, 'err', 'Pega una URL válida de Google Apps Script que termine en /exec.');
+        return;
+      }
+      if (!pinRaw) {
+        mostrarBanner(msgEl, 'err', 'Ingresa tu PIN docente (por defecto: 2027).');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Conectando...';
+      mostrarBanner(msgEl, 'info', 'Conectando con Google Sheets...');
+
+      apiUrl = urlRaw;
+      pinActual = pinRaw;
+
+      try {
+        const res = await llamarApi({ accion: 'obtenerDatosDocente', pin: pinActual });
+        if (!res.ok) {
+          mostrarBanner(msgEl, 'err', res.error || 'No se pudo validar el acceso.');
+          return;
+        }
+        localStorage.setItem(LS_URL, apiUrl);
+        localStorage.setItem(LS_PIN, pinActual);
+
+        datosServidor = res;
+        document.getElementById('vistaLogin').classList.add('hidden');
+        document.getElementById('vistaApp').classList.remove('hidden');
+        document.getElementById('btnConfig').classList.remove('hidden');
+        actualizarInterfazDatos();
+        if (!silencioso) {
+          mostrarFeedback('info', 'Conectado. Pulsa "Activar Cámara" para empezar a escanear.');
+        }
+      } catch (err) {
+        mostrarBanner(
+          msgEl,
+          'err',
+          'Error de conexión (' + err.message + '). Verifica que la Web App esté implementada con acceso para "Cualquier persona" y como Nueva versión.'
+        );
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Conectar y Abrir Escáner';
+      }
+    }
+
+    function abrirConfig() {
+      detenerCamara();
+      document.getElementById('vistaApp').classList.add('hidden');
+      document.getElementById('vistaLogin').classList.remove('hidden');
+      document.getElementById('loginMsg').className = 'feedback';
+    }
+
+    async function refrescarDatos() {
+      mostrarFeedback('info', 'Actualizando listas y conteos...');
+      try {
+        const res = await llamarApi({ accion: 'obtenerDatosDocente', pin: pinActual });
+        if (!res.ok) {
+          mostrarFeedback('err', res.error || 'Error al actualizar.');
+          return;
+        }
+        datosServidor = res;
+        actualizarInterfazDatos();
+        mostrarFeedback('ok', 'Datos actualizados (' + res.fechaHoy + ').');
+      } catch (err) {
+        mostrarFeedback('err', 'Error de red: ' + err.message);
+      }
+    }
+
+    function actualizarInterfazDatos() {
+      if (!datosServidor) return;
+      const syncTxt = datosServidor.informesVinculado
+        ? (datosServidor.syncActiva ? 'Informes ON' : 'Informes Pausa')
+        : 'Sin Informes';
+      document.getElementById('subEstado').textContent =
+        datosServidor.fechaHoy + ' • ' + syncTxt + ' • ' + (datosServidor.grupoSugerido || 'Fuera de horario');
+
+      const c = datosServidor.conteosHoy || {};
+      ['MED-T23', 'MED-T20', 'SAL-T39', 'PRUEBA'].forEach(g => {
+        const el = document.getElementById('cnt' + g);
+        if (el) el.textContent = c[g] || 0;
+      });
+      renderizarBusqueda();
+    }
+
+    function cambiarModo(nuevoModo) {
+      modoActual = nuevoModo;
+      const top = document.getElementById('topbar');
+      const bReal = document.getElementById('btnModoReal');
+      const bPrb = document.getElementById('btnModoPrueba');
+      const bGrp = document.getElementById('bloqueGrupoReal');
+      const sReal = document.getElementById('statsReal');
+      const sPrb = document.getElementById('statsPrueba');
+      const selNuevo = document.getElementById('selNuevoGrupo');
+
+      if (modoActual === 'PRUEBA') {
+        top.classList.add('prueba');
+        bReal.className = 'mode-btn';
+        bPrb.className = 'mode-btn active-prueba';
+        bGrp.classList.add('hidden');
+        sReal.classList.add('hidden');
+        sPrb.classList.remove('hidden');
+        selNuevo.classList.add('hidden');
+        mostrarFeedback('info', 'Modo PRUEBA activo: nada se enviará a Informes ni afectará datos reales.');
+      } else {
+        top.classList.remove('prueba');
+        bReal.className = 'mode-btn active-real';
+        bPrb.className = 'mode-btn';
+        bGrp.classList.remove('hidden');
+        sReal.classList.remove('hidden');
+        sPrb.classList.add('hidden');
+        selNuevo.classList.remove('hidden');
+        mostrarFeedback('info', 'Modo REAL activo: cada escaneo sincroniza en vivo con Informes.');
+      }
+      renderizarBusqueda();
+    }
+
+    async function iniciarCamara() {
+      initAudio();
+      if (camaraActiva) return;
+      mostrarFeedback('info', 'Solicitando acceso a la cámara trasera...');
+
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode('reader');
+      }
+
+      const config = { fps: 10, qrbox: { width: 235, height: 235 } };
+
+      try {
+        await html5QrCode.start({ facingMode: 'environment' }, config, onQrDetectado, () => {});
+        camaraActiva = true;
+      } catch (err1) {
+        try {
+          const cams = await Html5Qrcode.getCameras();
+          if (!cams || cams.length === 0) throw new Error('No se detectó ninguna cámara en el dispositivo.');
+          const trasera = cams.find(c => /back|rear|trasera|environment/i.test(c.label)) || cams[cams.length - 1];
+          await html5QrCode.start(trasera.id, config, onQrDetectado, () => {});
+          camaraActiva = true;
+        } catch (err2) {
+          mostrarFeedback('err', 'No se pudo iniciar la cámara: ' + (err2.message || err1.message));
+          return;
+        }
+      }
+
+      document.getElementById('btnIniciarCam').classList.add('hidden');
+      document.getElementById('btnDetenerCam').classList.remove('hidden');
+      mostrarFeedback('ok', 'Cámara activa. Apunta al código QR del estudiante.');
+    }
+
+    async function detenerCamara() {
+      if (!html5QrCode || !camaraActiva) return;
+      try {
+        await html5QrCode.stop();
+      } catch (e) {}
+      camaraActiva = false;
+      document.getElementById('btnDetenerCam').classList.add('hidden');
+      document.getElementById('btnIniciarCam').classList.remove('hidden');
+    }
+
+    async function onQrDetectado(texto) {
+      const codigo = String(texto || '').trim().toUpperCase();
+      const ahora = Date.now();
+      if (!codigo || procesandoEscaneo) return;
+      if (codigo === ultimoQr && (ahora - ultimoQrTs) < 3000) return;
+
+      ultimoQr = codigo;
+      ultimoQrTs = ahora;
+      await enviarRegistro(codigo, 'QR');
+    }
+
+    async function enviarRegistro(studentId, origen) {
+      if (procesandoEscaneo) return;
+      procesandoEscaneo = true;
+      const grupo = modoActual === 'PRUEBA' ? 'PRUEBA' : document.getElementById('selGrupo').value;
+      mostrarFeedback('info', 'Registrando ' + studentId + '...');
+
+      try {
+        const res = await llamarApi({
+          accion: 'registrarAsistenciaQR',
+          pin: pinActual,
+          studentId: studentId,
+          grupo: grupo,
+          modo: modoActual,
+          origen: origen
+        });
+
+        if (!res.ok) {
+          avisarSonido('err');
+          mostrarFeedback('err', '❌ ' + (res.error || 'No se pudo registrar.'));
+          return;
+        }
+
+        if (!datosServidor.presentesHoy[modoActual]) datosServidor.presentesHoy[modoActual] = {};
+        datosServidor.presentesHoy[modoActual][res.estudiante.id] = res.grupoClase;
+        if (typeof res.totalGrupoHoy === 'number') {
+          datosServidor.conteosHoy[res.grupoClase] = res.totalGrupoHoy;
+        }
+        actualizarInterfazDatos();
+
+        if (res.duplicado) {
+          avisarSonido('dup');
+          mostrarFeedback('dup', '⚠️ YA REGISTRADO: ' + res.estudiante.nombre + ' (' + res.grupoClase + ')');
+        } else {
+          avisarSonido('ok');
+          let extra = res.avisoGrupoDiferente ? ' • ⚠️ Grupo distinto al base (' + res.estudiante.grupoBase + ')' : '';
+          mostrarFeedback('ok', '✅ PRESENTE: ' + res.estudiante.nombre + ' • ' + res.grupoClase + ' (' + res.syncDetalle + ')' + extra);
+        }
+      } catch (err) {
+        avisarSonido('err');
+        mostrarFeedback('err', '❌ Error de red al guardar: ' + err.message);
+      } finally {
+        procesandoEscaneo = false;
+      }
+    }
+
+    async function crearEstudianteEnPuerta() {
+      initAudio();
+      const nombre = document.getElementById('inpNuevoNombre').value.trim();
+      const grupo = modoActual === 'PRUEBA' ? 'PRUEBA' : document.getElementById('selNuevoGrupo').value;
+      const btn = document.getElementById('btnCrearEst');
+
+      if (nombre.split(/\s+/).length < 2) {
+        mostrarFeedback('err', 'Escribe al menos nombre y apellido.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+      try {
+        const res = await llamarApi({
+          accion: 'crearYMarcarEstudiante',
+          pin: pinActual,
+          nombre: nombre,
+          grupo: grupo,
+          modo: modoActual,
+          origen: 'Alta en puerta'
+        });
+        if (!res.ok) {
+          avisarSonido('err');
+          mostrarFeedback('err', '❌ ' + (res.error || 'No se pudo crear.'));
+          return;
+        }
+        document.getElementById('inpNuevoNombre').value = '';
+        avisarSonido('ok');
+        mostrarFeedback('ok', '✅ CREADO Y PRESENTE: ' + res.estudiante.nombre + ' (' + res.estudiante.id + ' • ' + res.grupoClase + ')');
+        await refrescarDatos();
+      } catch (err) {
+        avisarSonido('err');
+        mostrarFeedback('err', '❌ Error de red: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Registrar y Marcar Presente';
+      }
+    }
+
+    function normTxt(s) {
+      return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function escHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function renderizarBusqueda() {
+      const cont = document.getElementById('listaResultados');
+      if (!datosServidor || !datosServidor.estudiantes) return;
+
+      const q = normTxt(document.getElementById('inpBuscar').value.trim());
+      if (q.length < 2) {
+        cont.innerHTML = '<div class="small-note">Escribe al menos 2 letras para buscar.</div>';
+        return;
+      }
+
+      const lista = datosServidor.estudiantes.filter(e => {
+        if (modoActual === 'PRUEBA' && e.grupo !== 'PRUEBA') return false;
+        if (modoActual === 'REAL' && e.grupo === 'PRUEBA') return false;
+        return normTxt(e.nombre + ' ' + e.id + ' ' + (e.ci || '')).includes(q);
+      }).slice(0, 15);
+
+      if (lista.length === 0) {
+        cont.innerHTML = '<div class="small-note">No se encontraron estudiantes en modo ' + modoActual + '.</div>';
+        return;
+      }
+
+      const pres = (datosServidor.presentesHoy && datosServidor.presentesHoy[modoActual]) || {};
+      cont.innerHTML = lista.map(e => {
+        const ya = Boolean(pres[e.id]);
+        const accionHtml = ya
+          ? '<span class="badge-ok">✓ Presente</span>'
+          : `<button class="btn btn-green btn-sm" onclick="enviarRegistro('${escHtml(e.id)}','Manual')">Marcar</button>`;
+        return `<div class="list-item">
+          <div>
+            <div class="est-nom">${escHtml(e.nombre)}</div>
+            <div class="est-meta">${escHtml(e.id)} • ${escHtml(e.grupo)}${e.ci ? ' • CI: ' + escHtml(e.ci) : ''}</div>
+          </div>
+          ${accionHtml}
+        </div>`;
+      }).join('');
+    }
+
+    function mostrarFeedback(tipo, texto) {
+      mostrarBanner(document.getElementById('feedback'), tipo, texto);
+    }
+
+    function mostrarBanner(el, tipo, texto) {
+      el.className = 'feedback fb-' + tipo;
+      el.textContent = texto;
+    }
+  </script>
+</body>
+</html>
