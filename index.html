@@ -10,6 +10,7 @@
       --azul: #1B365D;
       --verde: #15803d;
       --morado: #6d28d9;
+      --naranja: #c2410c;
       --fondo: #f1f5f9;
       --borde: #cbd5e1;
       --texto: #0f172a;
@@ -23,6 +24,7 @@
       opacity: 0; transition: opacity 0.14s ease-out;
     }
     #screenFlash.flash-ok { background: rgba(34, 197, 94, 0.42); opacity: 1; }
+    #screenFlash.flash-warn { background: rgba(249, 115, 22, 0.48); opacity: 1; }
     #screenFlash.flash-dup { background: rgba(234, 179, 8, 0.42); opacity: 1; }
     #screenFlash.flash-err { background: rgba(239, 68, 68, 0.42); opacity: 1; }
 
@@ -94,6 +96,7 @@
       border: 4px solid #334155; transition: border-color 0.12s ease;
     }
     .reader-wrap.state-ok { border-color: #22c55e; }
+    .reader-wrap.state-warn { border-color: #f97316; }
     .reader-wrap.state-dup { border-color: #eab308; }
     .reader-wrap.state-err { border-color: #ef4444; }
     #reader { width: 100%; min-height: 230px; }
@@ -106,17 +109,19 @@
     }
     .scan-overlay.show { display: block; }
     .scan-overlay.ov-ok { background: rgba(21, 128, 61, 0.96); }
+    .scan-overlay.ov-warn { background: rgba(194, 65, 12, 0.97); }
     .scan-overlay.ov-dup { background: rgba(161, 98, 7, 0.96); }
     .scan-overlay.ov-err { background: rgba(185, 28, 28, 0.96); }
     .ov-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
     .ov-name { font-size: 17px; margin-top: 2px; line-height: 1.2; }
-    .ov-meta { font-size: 11.5px; font-weight: 600; margin-top: 3px; opacity: 0.94; }
+    .ov-meta { font-size: 11.5px; font-weight: 600; margin-top: 3px; opacity: 0.96; line-height: 1.3; }
 
     .feedback {
       display: none; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
-      font-size: 13px; font-weight: 700; line-height: 1.35;
+      font-size: 13px; font-weight: 700; line-height: 1.38;
     }
     .fb-ok { display: block; background: #dcfce7; color: #14532d; border: 1.5px solid #22c55e; }
+    .fb-warn { display: block; background: #ffedd5; color: #9a3412; border: 2px solid #f97316; }
     .fb-dup { display: block; background: #fef9c3; color: #713f12; border: 1.5px solid #eab308; }
     .fb-err { display: block; background: #fee2e2; color: #7f1d1d; border: 1.5px solid #ef4444; }
     .fb-info { display: block; background: #e0f2fe; color: #0c4a6e; border: 1.5px solid #38bdf8; }
@@ -172,13 +177,16 @@
         </div>
 
         <div id="bloqueGrupoReal">
-          <label for="selGrupo">Grupo de esta clase:</label>
+          <label for="selGrupo">Turno actual (para aviso si pertenece a otro grupo):</label>
           <select id="selGrupo">
-            <option value="AUTO">Automático según horario</option>
-            <option value="MED-T23">MED-T23 (16:00 - 17:00)</option>
-            <option value="MED-T20">MED-T20 (17:00 - 18:00)</option>
-            <option value="SAL-T39">SAL-T39 (18:00 - 19:00)</option>
+            <option value="AUTO">Automático según hora exacta</option>
+            <option value="MED-T23">MED-T23 (16:00 - 16:59)</option>
+            <option value="MED-T20">MED-T20 (17:00 - 17:59)</option>
+            <option value="SAL-T39">SAL-T39 (18:00 - 18:59)</option>
           </select>
+          <div class="small-note" style="margin-top:-6px;margin-bottom:8px;">
+            Cada estudiante se registra siempre en su grupo de la nómina oficial.
+          </div>
         </div>
 
         <div class="stats" id="statsReal">
@@ -231,9 +239,9 @@
         <h2>➕ Alta rápida en puerta (estudiante nuevo)</h2>
         <input type="text" id="inpNuevoNombre" placeholder="Nombre completo (Ej: Juan Pérez López)" />
         <select id="selNuevoGrupo">
-          <option value="MED-T23">MED-T23</option>
-          <option value="MED-T20">MED-T20</option>
-          <option value="SAL-T39">SAL-T39</option>
+          <option value="MED-T23">MED-T23 (16:00 - 16:59)</option>
+          <option value="MED-T20">MED-T20 (17:00 - 17:59)</option>
+          <option value="SAL-T39">SAL-T39 (18:00 - 18:59)</option>
         </select>
         <button class="btn" id="btnCrearEst" onclick="crearEstudianteEnPuerta()">Registrar y Marcar Presente</button>
       </div>
@@ -247,6 +255,13 @@
 
     const COOLDOWN_MISMO_QR_MS = 12000;      // 12 s ignorando el mismo QR (evita dobles lecturas)
     const PAUSA_SIGUIENTE_ALUMNO_MS = 650;   // 0.65 s para leer al siguiente estudiante
+
+    const GRUPOS_OFICIALES = ['MED-T23', 'MED-T20', 'SAL-T39'];
+    const HORARIOS_EXACTOS = [
+      { codigo: 'MED-T23', horario: '16:00 a 16:59', minInicio: 16 * 60, minFin: 16 * 60 + 59 },
+      { codigo: 'MED-T20', horario: '17:00 a 17:59', minInicio: 17 * 60, minFin: 17 * 60 + 59 },
+      { codigo: 'SAL-T39', horario: '18:00 a 18:59', minInicio: 18 * 60, minFin: 18 * 60 + 59 }
+    ];
 
     let apiUrl = '';
     let pinActual = '';
@@ -328,7 +343,7 @@
       const el = document.getElementById('screenFlash');
       el.className = 'flash-' + tipo;
       if (flashTimer) clearTimeout(flashTimer);
-      flashTimer = setTimeout(() => { el.className = ''; }, 190);
+      flashTimer = setTimeout(() => { el.className = ''; }, tipo === 'warn' ? 280 : 190);
     }
 
     // Feedback inmediato (< 0.1 s)
@@ -338,6 +353,12 @@
         vibrar(220);
         tono(960, 85, 0, 0.2);
         tono(1360, 95, 90, 0.18);
+      } else if (tipo === 'warn') {
+        // Patrón distintivo para estudiante de otro grupo y horario
+        vibrar([130, 70, 130, 70, 200]);
+        tono(780, 100, 0, 0.22);
+        tono(520, 130, 120, 0.22);
+        tono(780, 110, 270, 0.2);
       } else if (tipo === 'dup') {
         vibrar([80, 60, 80]);
         tono(520, 110, 0, 0.17);
@@ -347,7 +368,6 @@
       }
     }
 
-    // Confirmación breve opcional cuando termina de guardarse en Google Sheets
     function feedbackNubeOk() {
       if ((Date.now() - ultimoQrTs) > 850) {
         vibrar(55);
@@ -371,8 +391,8 @@
     function mostrarOverlay(tipo, titulo, nombre, meta, duracionMs) {
       const wrap = document.getElementById('readerWrap');
       const ov = document.getElementById('scanOverlay');
-      wrap.classList.remove('state-ok', 'state-dup', 'state-err');
-      ov.classList.remove('ov-ok', 'ov-dup', 'ov-err');
+      wrap.classList.remove('state-ok', 'state-warn', 'state-dup', 'state-err');
+      ov.classList.remove('ov-ok', 'ov-warn', 'ov-dup', 'ov-err');
 
       if (overlayTimer) { clearTimeout(overlayTimer); overlayTimer = null; }
 
@@ -384,8 +404,8 @@
 
       if (duracionMs > 0) {
         overlayTimer = setTimeout(() => {
-          wrap.classList.remove('state-ok', 'state-dup', 'state-err');
-          ov.classList.remove('show', 'ov-ok', 'ov-dup', 'ov-err');
+          wrap.classList.remove('state-ok', 'state-warn', 'state-dup', 'state-err');
+          ov.classList.remove('show', 'ov-ok', 'ov-warn', 'ov-dup', 'ov-err');
         }, duracionMs);
       }
     }
@@ -604,13 +624,69 @@
       }
     }
 
+    function obtenerInfoHorario(codigo) {
+      const c = String(codigo || '').trim().toUpperCase();
+      return HORARIOS_EXACTOS.find(g => g.codigo === c) || null;
+    }
+
+    function detectarGrupoPorHoraExacta() {
+      const ahora = new Date();
+      const min = ahora.getHours() * 60 + ahora.getMinutes();
+      for (let i = 0; i < HORARIOS_EXACTOS.length; i++) {
+        if (min >= HORARIOS_EXACTOS[i].minInicio && min <= HORARIOS_EXACTOS[i].minFin) {
+          return HORARIOS_EXACTOS[i].codigo;
+        }
+      }
+      return '';
+    }
+
+    function resolverGrupoYWarningLocal(est) {
+      if (modoActual === 'PRUEBA') {
+        return {
+          grupoFinal: 'PRUEBA',
+          avisoGrupoDiferente: false,
+          grupoTurnoOtro: '',
+          horarioOficial: 'Sandbox',
+          horarioTurnoOtro: ''
+        };
+      }
+
+      const grupoSel = document.getElementById('selGrupo').value;
+      const grupoSelNorm = (grupoSel && grupoSel !== 'AUTO') ? grupoSel.toUpperCase() : '';
+      const grupoPorHora = detectarGrupoPorHoraExacta();
+      const grupoBaseNorm = String((est && est.grupo) || '').trim().toUpperCase();
+      const grupoBaseValido = GRUPOS_OFICIALES.includes(grupoBaseNorm) ? grupoBaseNorm : '';
+
+      // Prioridad absoluta: 1° Nómina oficial, 2° Hora exacta, 3° Selector manual
+      const grupoFinal = grupoBaseValido
+        || grupoPorHora
+        || (GRUPOS_OFICIALES.includes(grupoSelNorm) ? grupoSelNorm : '')
+        || 'MED-T23';
+
+      const grupoTurnoOtro = (grupoSelNorm && grupoSelNorm !== grupoFinal)
+        ? grupoSelNorm
+        : (grupoPorHora && grupoPorHora !== grupoFinal ? grupoPorHora : '');
+
+      const infoOficial = obtenerInfoHorario(grupoFinal);
+      const infoTurno = grupoTurnoOtro ? obtenerInfoHorario(grupoTurnoOtro) : null;
+
+      return {
+        grupoFinal: grupoFinal,
+        avisoGrupoDiferente: Boolean(grupoTurnoOtro),
+        grupoTurnoOtro: grupoTurnoOtro,
+        horarioOficial: infoOficial ? infoOficial.horario : '',
+        horarioTurnoOtro: infoTurno ? infoTurno.horario : ''
+      };
+    }
+
     function actualizarInterfazDatos() {
       if (!datosServidor) return;
       const syncTxt = datosServidor.informesVinculado
         ? (datosServidor.syncActiva ? 'Informes ON' : 'Informes Pausa')
         : 'Sin Informes';
+      const turnoAhora = detectarGrupoPorHoraExacta() || datosServidor.grupoSugerido || 'Fuera de horario';
       document.getElementById('subEstado').textContent =
-        datosServidor.fechaHoy + ' • ' + syncTxt + ' • ' + (datosServidor.grupoSugerido || 'Fuera de horario');
+        datosServidor.fechaHoy + ' • ' + syncTxt + ' • Turno: ' + turnoAhora;
 
       const c = datosServidor.conteosHoy || {};
       ['MED-T23', 'MED-T20', 'SAL-T39', 'PRUEBA'].forEach(g => {
@@ -649,7 +725,7 @@
         sReal.classList.remove('hidden');
         sPrb.classList.add('hidden');
         selNuevo.classList.remove('hidden');
-        mostrarFeedback('info', 'Modo REAL activo (escaneo instantáneo + sync a Informes).');
+        mostrarFeedback('info', 'Modo REAL activo (prioridad nómina oficial + horarios exactos).');
       }
       renderizarBusqueda();
     }
@@ -704,22 +780,6 @@
       document.getElementById('btnIniciarCam').classList.remove('hidden');
     }
 
-    function detectarGrupoLocal(estGrupoBase) {
-      if (modoActual === 'PRUEBA') return 'PRUEBA';
-      const sel = document.getElementById('selGrupo').value;
-      if (sel && sel !== 'AUTO') return sel;
-
-      const ahora = new Date();
-      const min = ahora.getHours() * 60 + ahora.getMinutes();
-      const grupos = (datosServidor && datosServidor.grupos) || [];
-      for (let i = 0; i < grupos.length; i++) {
-        if (min >= grupos[i].minInicio && min <= grupos[i].minFin) {
-          return grupos[i].codigo;
-        }
-      }
-      return estGrupoBase || 'MED-T23';
-    }
-
     function horaActualStr() {
       const d = new Date();
       const p = n => String(n).padStart(2, '0');
@@ -760,38 +820,54 @@
         return;
       }
 
+      const resGrupo = resolverGrupoYWarningLocal(est);
+
       if (!datosServidor.presentesHoy[modoActual]) datosServidor.presentesHoy[modoActual] = {};
       const grupoYaMarcado = datosServidor.presentesHoy[modoActual][id];
 
       if (grupoYaMarcado) {
         feedbackInstantaneo('dup');
-        mostrarOverlay('dup', '⚠️ YA REGISTRADO HOY', est.nombre, grupoYaMarcado, 1800);
-        mostrarFeedback('dup', '⚠️ YA ESTABA PRESENTE: ' + est.nombre + ' (' + grupoYaMarcado + ')');
+        const extraDup = resGrupo.avisoGrupoDiferente
+          ? `${grupoYaMarcado} (${resGrupo.horarioOficial}) • Pertenece a otro horario`
+          : grupoYaMarcado;
+        mostrarOverlay('dup', '⚠️ YA REGISTRADO HOY', est.nombre, extraDup, 2200);
+        mostrarFeedback('dup', '⚠️ YA ESTABA PRESENTE: ' + est.nombre + ' (' + extraDup + ')');
         return;
       }
 
-      // MARCA INMEDIATA EN MEMORIA (< 10 ms)
+      // MARCA INMEDIATA EN SU GRUPO OFICIAL (< 10 ms)
       const grupoSel = modoActual === 'PRUEBA' ? 'PRUEBA' : document.getElementById('selGrupo').value;
-      const grupoClase = detectarGrupoLocal(est.grupo);
+      const grupoClase = resGrupo.grupoFinal;
 
       datosServidor.presentesHoy[modoActual][id] = grupoClase;
       datosServidor.conteosHoy[grupoClase] = (datosServidor.conteosHoy[grupoClase] || 0) + 1;
       const totalHoy = datosServidor.conteosHoy[grupoClase];
       actualizarInterfazDatos();
 
-      const avisoDistinto = (modoActual === 'REAL' && est.grupo !== grupoClase)
-        ? ' • Grupo base: ' + est.grupo
-        : '';
-
-      feedbackInstantaneo('ok');
-      mostrarOverlay(
-        'ok',
-        '✅ PRESENTE',
-        est.nombre,
-        grupoClase + ' • Total hoy: ' + totalHoy + avisoDistinto,
-        1900
-      );
-      mostrarFeedback('ok', '✅ PRESENTE: ' + est.nombre + ' (' + grupoClase + ')' + avisoDistinto);
+      if (resGrupo.avisoGrupoDiferente) {
+        feedbackInstantaneo('warn');
+        mostrarOverlay(
+          'warn',
+          '⚠️ OTRO GRUPO Y HORARIO (REGISTRADO)',
+          est.nombre,
+          `Su grupo oficial: ${grupoClase} (${resGrupo.horarioOficial}) • Turno actual: ${resGrupo.grupoTurnoOtro}`,
+          3600
+        );
+        mostrarFeedback(
+          'warn',
+          `⚠️ AVISO: ${est.nombre} pertenece al grupo ${grupoClase} (${resGrupo.horarioOficial}), no al turno ${resGrupo.grupoTurnoOtro} (${resGrupo.horarioTurnoOtro}). Se registró igualmente en ${grupoClase} (Total: ${totalHoy}).`
+        );
+      } else {
+        feedbackInstantaneo('ok');
+        mostrarOverlay(
+          'ok',
+          '✅ PRESENTE',
+          est.nombre,
+          grupoClase + ' • Total hoy: ' + totalHoy,
+          1900
+        );
+        mostrarFeedback('ok', '✅ PRESENTE: ' + est.nombre + ' (' + grupoClase + ' • Total: ' + totalHoy + ')');
+      }
 
       // ENCOLA PARA GUARDAR EN SEGUNDO PLANO SIN BLOQUEAR AL SIGUIENTE ALUMNO
       colaPendientes.push({
@@ -835,8 +911,13 @@
           return;
         }
         document.getElementById('inpNuevoNombre').value = '';
-        feedbackInstantaneo('ok');
-        mostrarFeedback('ok', '✅ CREADO Y PRESENTE: ' + res.estudiante.nombre + ' (' + res.estudiante.id + ' • ' + res.grupoClase + ')');
+        feedbackInstantaneo(res.avisoGrupoDiferente ? 'warn' : 'ok');
+        mostrarFeedback(
+          res.avisoGrupoDiferente ? 'warn' : 'ok',
+          res.avisoGrupoDiferente
+            ? res.mensajeAviso
+            : '✅ CREADO Y PRESENTE: ' + res.estudiante.nombre + ' (' + res.estudiante.id + ' • ' + res.grupoClase + ')'
+        );
         await refrescarDatos();
       } catch (err) {
         feedbackInstantaneo('err');
